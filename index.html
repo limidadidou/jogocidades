@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CityBuilder Pro 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --win-bg: #c0c0c0;
+            --win-border-light: #ffffff;
+            --win-border-dark: #808080;
+            --win-border-darker: #404040;
+            --win-title-active: linear-gradient(90deg, #000080 0%, #1084d0 100%);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+            user-select: none;
+            overflow: hidden;
+        }
+
+        .font-mono-retro {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Estilo clássico Win95 / SimCity 2000 elevado */
+        .win-panel {
+            background-color: var(--win-bg);
+            border-top: 2px solid var(--win-border-light);
+            border-left: 2px solid var(--win-border-light);
+            border-right: 2px solid var(--win-border-darker);
+            border-bottom: 2px solid var(--win-border-darker);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+        }
+
+        .win-bevel-out {
+            background-color: #d4d0c8;
+            border-top: 2px solid #ffffff;
+            border-left: 2px solid #ffffff;
+            border-right: 2px solid #808080;
+            border-bottom: 2px solid #808080;
+        }
+
+        .win-bevel-out:active:not(:disabled), .win-btn-active {
+            border-top: 2px solid #404040 !important;
+            border-left: 2px solid #404040 !important;
+            border-right: 2px solid #ffffff !important;
+            border-bottom: 2px solid #ffffff !important;
+            background-color: #b8b4ac !important;
+        }
+
+        .win-bevel-in {
+            background-color: #e5e5e5;
+            border-top: 2px solid #808080;
+            border-left: 2px solid #808080;
+            border-right: 2px solid #ffffff;
+            border-bottom: 2px solid #ffffff;
+        }
+
+        .win-titlebar {
+            background: var(--win-title-active);
+        }
+
+        /* Animações do mapa */
+        @keyframes pulsePower {
+            0%, 100% { transform: scale(1) translateY(0); opacity: 1; }
+            50% { transform: scale(1.15) translateY(-2px); opacity: 0.8; }
+        }
+
+        @keyframes smokeRise {
+            0% { transform: translateY(0) scale(0.7); opacity: 0.75; }
+            100% { transform: translateY(-14px) scale(1.4); opacity: 0; }
+        }
+
+        @keyframes fireFlicker {
+            0%, 100% { transform: scale(1) rotate(-3deg); }
+            50% { transform: scale(1.15) rotate(3deg); }
+        }
+
+        @keyframes shakeScreen {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-6px, 4px); }
+            40% { transform: translate(6px, -4px); }
+            60% { transform: translate(-4px, -3px); }
+            80% { transform: translate(4px, 3px); }
+        }
+
+        .animate-power {
+            animation: pulsePower 1.2s infinite ease-in-out;
+        }
+
+        .animate-smoke {
+            animation: smokeRise 2.2s infinite ease-out;
+        }
+
+        .animate-fire {
+            animation: fireFlicker 0.4s infinite alternate;
+        }
+
+        .shake-active {
+            animation: shakeScreen 0.45s ease-in-out;
+        }
+
+        /* Scrollbar personalizada */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #b0b0b0;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #707070;
+            border: 1px solid #d4d0c8;
+        }
+
+        /* Grelha responsiva */
+        .city-grid {
+            display: grid;
+            grid-template-columns: repeat(20, minmax(30px, 1fr));
+            grid-template-rows: repeat(16, minmax(30px, 1fr));
+            aspect-ratio: 20 / 16;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex items-center justify-center p-1 sm:p-3 md:p-4">
+
+    <!-- Janela Principal da Aplicação -->
+    <div id="app-window" class="win-panel w-full max-w-[1380px] h-full max-h-[920px] flex flex-col rounded-sm overflow-hidden transition-all duration-200">
+        
+        <!-- Barra de Título -->
+        <div class="win-titlebar px-2 py-1 flex items-center justify-between text-white select-none shrink-0">
+            <div class="flex items-center gap-2">
+                <span class="text-base leading-none">🏙️</span>
+                <span class="font-bold text-xs sm:text-sm tracking-wide">CityBuilder Pro 2026 - [Metrópole Lusitana]</span>
+            </div>
+            <div class="flex items-center gap-1">
+                <button id="btn-sound" title="Ativar/Desativar Som" class="win-bevel-out text-black px-2 py-0.5 text-xs font-bold flex items-center gap-1">
+                    <span id="sound-icon">🔊</span>
+                    <span class="hidden sm:inline" id="sound-label">Som</span>
+                </button>
+                <button id="btn-minimize" title="Minimizar" class="win-bevel-out text-black w-6 h-5 flex items-center justify-center font-bold text-xs leading-none">_</button>
+                <button id="btn-maximize" title="Maximizar / Restaurar" class="win-bevel-out text-black w-6 h-5 flex items-center justify-center font-bold text-xs leading-none">□</button>
+                <button id="btn-close" title="Fechar" class="win-bevel-out text-black w-6 h-5 flex items-center justify-center font-bold text-xs leading-none hover:bg-red-600 hover:text-white">✕</button>
+            </div>
+        </div>
+
+        <!-- Barra de Menus Superior -->
+        <div class="bg-[#d4d0c8] border-b border-[#808080] px-2 py-0.5 flex flex-wrap items-center gap-1 text-xs sm:text-sm text-black shrink-0 relative z-30">
+            
+            <!-- Menu Ficheiro -->
+            <div class="relative menu-group">
+                <button class="menu-trigger px-2.5 py-0.5 hover:bg-[#000080] hover:text-white font-medium rounded-xs"><u>F</u>icheiro</button>
+                <div class="menu-dropdown hidden absolute left-0 top-full mt-0.5 w-48 win-bevel-out shadow-lg py-1 z-50">
+                    <button onclick="game.newMap()" class="w-full text-left px-3 py-1.5 hover:bg-[#000080] hover:text-white flex items-center justify-between">
+                        <span>🗺️ Novo Mapa (Terreno)</span>
+                    </button>
+                    <button onclick="game.clearCity()" class="w-full text-left px-3 py-1.5 hover:bg-[#000080] hover:text-white flex items-center justify-between">
+                        <span>🧹 Limpar Cidade</span>
+                    </button>
+                    <div class="border-t border-[#808080] my-1"></div>
+                    <button onclick="game.saveGame()" class="w-full text-left px-3 py-1.5 hover:bg-[#000080] hover:text-white">
+                        <span>💾 Guardar Progresso</span>
+                    </button>
+                    <button onclick="game.loadGame()" class="w-full text-left px-3 py-1.5 hover:bg-[#000080] hover:text-white">
+                        <span>📂 Carregar Progresso</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Menu Velocidade -->
+            <div class="relative menu-group">
+                <button class="menu-trigger px-2.5 py-0.5 hover:bg-[#000080] hover:text-white font-medium rounded-xs"><u>V</u>elocidade</button>
+                <div class="menu-dropdown hidden absolute left-0 top-full mt-0.5 w-44 win-bevel-out shadow-lg py-1 z-50">
+                    <button onclick="game.setSpeed(0)" class="w-full text-left px-3 py-1.5 hover:bg-[#000080] hover:text-white flex justify-between">
+                        <span>⏸️ Pausa</span><span class="text-xs opacity-75">Tecla 0</span>
+                    </button>
+                    <button onclick="game.setSpeed(1)" class="w-full text-left px-3 py-1.5 hover:bg-[#000080] hover:text-white flex justify-between">
+                        <span>▶️ Normal</span><span class="text-xs opacity-75">Tecla 1</span>
+                    </button>
+                    <button onclick="game.setSpeed(2)" class="w-full text-left px-3 py-1.5 hover:bg-[#000080] hover:text-white flex justify-between">
+                        <span>⏩ Rápido</span><span class="text-xs opacity-75">Tecla 2</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Menu Desastres -->
+            <div class="relative menu-group">
+                <button class="menu-trigger px-2.5 py-0.5 hover:bg-[#000080] hover:text-white font-medium rounded-xs"><u>D</u>esastres</button>
+                <div class="menu-dropdown hidden absolute left-0 top-full mt-0.5 w-48 win-bevel-out shadow-lg py-1 z-50">
+                    <button onclick="game.triggerEarthquake()" class="w-full text-left px-3 py-1.5 hover:bg-[#000080] hover:text-white">
+                        <span>🌋 Terramoto</span>
+                    </button>
+                    <button onclick="game.triggerFire()" class="w-full text-left px-3 py-1.5 hover:bg-[#000080] hover:text-white">
+                        <span>🔥 Incêndio Urbano</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Menu Ajuda -->
+            <div class="relative menu-group">
+                <button class="menu-trigger px-2.5 py-0.5 hover:bg-[#000080] hover:text-white font-medium rounded-xs"><u>A</u>juda</button>
+                <div class="menu-dropdown hidden absolute left-0 top-full mt-0.5 w-48 win-bevel-out shadow-lg py-1 z-50">
+                    <button onclick="toggleModal('help-modal', true)" class="w-full text-left px-3 py-1.5 hover:bg-[#000080] hover:text-white">
+                        <span>📘 Manual do Presidente</span>
+                    </button>
+                    <button onclick="toggleModal('about-modal', true)" class="w-full text-left px-3 py-1.5 hover:bg-[#000080] hover:text-white">
+                        <span>ℹ️ Sobre o CityBuilder</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Controlos Rápidos de Velocidade na Barra -->
+            <div class="ml-auto flex items-center gap-1">
+                <span class="text-xs text-gray-700 hidden md:inline mr-1">Simulação:</span>
+                <button id="speed-0" onclick="game.setSpeed(0)" title="Pausa" class="win-bevel-out px-2 py-0.5 text-xs font-bold">⏸️</button>
+                <button id="speed-1" onclick="game.setSpeed(1)" title="Normal" class="win-bevel-out win-btn-active px-2 py-0.5 text-xs font-bold">▶️</button>
+                <button id="speed-2" onclick="game.setSpeed(2)" title="Rápido" class="win-bevel-out px-2 py-0.5 text-xs font-bold">⏩</button>
+            </div>
+        </div>
+
+        <!-- Barra de KPIs / Estado Superior -->
+        <div class="bg-[#d4d0c8] border-b-2 border-[#808080] px-2 py-1.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 shrink-0">
+            <!-- Tesouraria -->
+            <div class="win-bevel-in px-2.5 py-1 flex items-center justify-between">
+                <span class="text-xs font-semibold text-gray-700">💰 Fundos:</span>
+                <span id="kpi-money" class="font-mono-retro font-bold text-sm text-emerald-800">$2,500</span>
+            </div>
+            <!-- Receita Mensal -->
+            <div class="win-bevel-in px-2.5 py-1 flex items-center justify-between">
+                <span class="text-xs font-semibold text-gray-700">📈 Balanço:</span>
+                <span id="kpi-income" class="font-mono-retro font-bold text-sm text-emerald-700">+$0/mês</span>
+            </div>
+            <!-- População -->
+            <div class="win-bevel-in px-2.5 py-1 flex items-center justify-between">
+                <span class="text-xs font-semibold text-gray-700">👥 População:</span>
+                <span id="kpi-pop" class="font-mono-retro font-bold text-sm text-blue-900">0</span>
+            </div>
+            <!-- Energia -->
+            <div class="win-bevel-in px-2.5 py-1 flex items-center justify-between">
+                <span class="text-xs font-semibold text-gray-700">⚡ Energia:</span>
+                <span id="kpi-power" class="font-mono-retro font-bold text-sm text-amber-700">0 / 0 MW</span>
+            </div>
+            <!-- Felicidade -->
+            <div class="win-bevel-in px-2.5 py-1 flex items-center justify-between">
+                <span class="text-xs font-semibold text-gray-700">😊 Felicidade:</span>
+                <span id="kpi-happiness" class="font-mono-retro font-bold text-sm text-purple-900">75%</span>
+            </div>
+            <!-- Data -->
+            <div class="win-bevel-in px-2.5 py-1 flex items-center justify-between">
+                <span class="text-xs font-semibold text-gray-700">📅 Data:</span>
+                <span id="kpi-date" class="font-mono-retro font-bold text-sm text-gray-900">Jan 2026</span>
+            </div>
+        </div>
+
+        <!-- Área Principal (Ferramentas à Esquerda + Mapa ao Centro) -->
+        <div class="flex-1 flex flex-col md:flex-row overflow-hidden bg-[#b8b4ac]">
+            
+            <!-- Painel Lateral de Ferramentas -->
+            <aside class="w-full md:w-64 bg-[#d4d0c8] border-b-2 md:border-b-0 md:border-r-2 border-[#808080] p-2 flex flex-col justify-between shrink-0 overflow-y-auto">
+                <div>
+                    <div class="text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5 px-1 flex items-center justify-between">
+                        <span>🏗️ Construção</span>
+                        <span class="text-[10px] font-normal text-gray-500">Clique / Arraste</span>
+                    </div>
+
+                    <!-- Lista de Ferramentas -->
+                    <div id="tools-container" class="grid grid-cols-4 sm:grid-cols-7 md:grid-cols-1 gap-1.5">
+                        <!-- Gerado via JS -->
+                    </div>
+                </div>
+
+                <!-- Caixa de Detalhes da Ferramenta Selecionada -->
+                <div class="hidden md:block mt-3 win-bevel-in p-2.5 text-xs space-y-1.5">
+                    <div class="flex items-center justify-between border-b border-gray-400 pb-1">
+                        <span id="tool-detail-name" class="font-bold text-blue-950 text-sm">🛣️ Estrada</span>
+                        <span id="tool-detail-cost" class="font-mono-retro font-bold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded border border-amber-400">$10</span>
+                    </div>
+                    <p id="tool-detail-desc" class="text-gray-700 leading-relaxed">
+                        Conecta edifícios e permite o transporte e desenvolvimento urbano.
+                    </p>
+                    <div id="tool-detail-stats" class="text-[11px] text-gray-600 pt-1 border-t border-gray-300 font-mono-retro">
+                        Manutenção: -$1/mês
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Viewport do Mapa -->
+            <main class="flex-1 p-2 sm:p-3 overflow-auto flex items-center justify-center bg-[#2c3539] relative" id="map-viewport">
+                <div class="win-bevel-in p-1 bg-[#1e293b] shadow-2xl max-w-full max-h-full flex items-center justify-center">
+                    <div id="city-grid" class="city-grid w-[640px] sm:w-[760px] lg:w-[880px] bg-emerald-800 border border-slate-700 relative">
+                        <!-- Células geradas via JS -->
+                    </div>
+                </div>
+
+                <!-- Legenda Flutuante Discreta -->
+                <div class="hidden sm:flex items-center gap-3 absolute bottom-4 right-4 bg-black/75 text-white text-[11px] px-3 py-1.5 rounded backdrop-blur-xs border border-white/15 pointer-events-none">
+                    <span>⚡ Sem Energia</span>
+                    <span>🛣️ Sem Estrada</span>
+                    <span>🏢 Evolução: Estrada + Energia + Felicidade</span>
+                </div>
+            </main>
+        </div>
+
+        <!-- Barra de Estado Inferior & Ticker de Notícias estilo SimCity -->
+        <footer class="bg-[#d4d0c8] border-t-2 border-[#ffffff] px-2 py-1 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs shrink-0">
+            <div class="win-bevel-in px-2.5 py-1 w-full sm:flex-1 flex items-center gap-2 overflow-hidden">
+                <span class="bg-[#000080] text-white font-bold px-1.5 py-0.5 text-[10px] rounded-xs shrink-0">JORNAL</span>
+                <span id="news-ticker" class="font-medium text-gray-900 truncate">Bem-vindo à presidência! Construa estradas, uma central elétrica e zonas para atrair cidadãos.</span>
+            </div>
+            <div class="win-bevel-in px-2.5 py-1 w-full sm:w-64 text-gray-700 font-mono-retro text-[11px] flex justify-between shrink-0">
+                <span id="hover-coords">Setor: --, --</span>
+                <span id="hover-info">Relva Livre</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Modal de Ajuda (Manual do Presidente) -->
+    <div id="help-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+        <div class="win-panel w-full max-w-lg rounded-sm overflow-hidden">
+            <div class="win-titlebar px-3 py-1.5 flex items-center justify-between text-white">
+                <span class="font-bold text-sm">📘 Manual do Presidente da Câmara</span>
+                <button onclick="toggleModal('help-modal', false)" class="win-bevel-out text-black w-5 h-5 flex items-center justify-center text-xs font-bold">✕</button>
+            </div>
+            <div class="p-4 text-xs sm:text-sm text-gray-900 space-y-3 max-h-[75vh] overflow-y-auto">
+                <p class="font-semibold text-blue-950">Como construir uma metrópole próspera:</p>
+                <ul class="space-y-2 list-disc pl-5">
+                    <li><strong>Energia Vital:</strong> Construa primeiro uma <strong>Central Elétrica ($250)</strong>. Edifícios sem energia (ícone ⚡) não evoluem e rendem menos impostos.</li>
+                    <li><strong>Acessos:</strong> Todas as zonas (Residencial, Comercial e Industrial) precisam de estar adjacentes a pelo menos uma <strong>Estrada ($10)</strong> para crescerem.</li>
+                    <li><strong>Equilíbrio Urbano:</strong>
+                        <br>• 🏠 <strong>Residencial:</strong> Atrai moradores e paga impostos.
+                        <br>• 🏪 <strong>Comercial:</strong> Cria empregos e lucra quando há população.
+                        <br>• 🏭 <strong>Industrial:</strong> Gera muita receita, mas reduz a felicidade se estiver colada a zonas residenciais!
+                    </li>
+                    <li><strong>Qualidade de Vida:</strong> Plante <strong>Parques ($30)</strong> perto das casas para aumentar a felicidade e permitir que vivendas evoluam para prédios e arranha-céus!</li>
+                </ul>
+                <div class="pt-2 flex justify-end">
+                    <button onclick="toggleModal('help-modal', false)" class="win-bevel-out px-4 py-1.5 font-bold text-xs">Entendido, mãos à obra!</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Sobre -->
+    <div id="about-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+        <div class="win-panel w-full max-w-md rounded-sm overflow-hidden">
+            <div class="win-titlebar px-3 py-1.5 flex items-center justify-between text-white">
+                <span class="font-bold text-sm">ℹ️ Sobre o CityBuilder Pro 2026</span>
+                <button onclick="toggleModal('about-modal', false)" class="win-bevel-out text-black w-5 h-5 flex items-center justify-center text-xs font-bold">✕</button>
+            </div>
+            <div class="p-4 text-xs sm:text-sm text-gray-900 space-y-3 text-center">
+                <div class="text-4xl">🏙️</div>
+                <h2 class="font-bold text-base text-blue-950">CityBuilder Pro 2026</h2>
+                <p class="text-gray-700">Simulador clássico de planeamento urbano, gestão económica e infraestruturas inspirado nos grandes títulos retro.</p>
+                <p class="text-[11px] text-gray-500 font-mono-retro">Versão 2026.1 • Edição Portugal</p>
+                <div class="pt-2">
+                    <button onclick="toggleModal('about-modal', false)" class="win-bevel-out px-5 py-1.5 font-bold text-xs">Fechar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Caixa de Mensagem Personalizada (Substitui alert/confirm) -->
+    <div id="dialog-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+        <div class="win-panel w-full max-w-sm rounded-sm overflow-hidden">
+            <div class="win-titlebar px-3 py-1.5 flex items-center justify-between text-white">
+                <span id="dialog-title" class="font-bold text-sm">Aviso do Sistema</span>
+                <button onclick="closeDialog(false)" class="win-bevel-out text-black w-5 h-5 flex items-center justify-center text-xs font-bold">✕</button>
+            </div>
+            <div class="p-4 text-xs sm:text-sm text-gray-900 space-y-4">
+                <p id="dialog-message">Mensagem</p>
+                <div id="dialog-buttons" class="flex justify-end gap-2">
+                    <button onclick="closeDialog(true)" class="win-bevel-out px-4 py-1 font-bold text-xs">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Sistema de Áudio Sintetizado (Web Audio API)
+         * Não depende de ficheiros externos
+         */
+        class SoundFX {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            play(type) {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    if (type === 'build') {
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(280, now);
+                        osc.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+                        gain.gain.setValueAtTime(0.15, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                        osc.start(now);
+                        osc.stop(now + 0.1);
+                    } else if (type === 'bulldoze') {
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(140, now);
+                        osc.frequency.exponentialRampToValueAtTime(55, now + 0.16);
+                        gain.gain.setValueAtTime(0.18, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.17);
+                        osc.start(now);
+                        osc.stop(now + 0.17);
+                    } else if (type === 'error') {
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(150, now);
+                        osc.frequency.setValueAtTime(110, now + 0.07);
+                        gain.gain.setValueAtTime(0.12, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                        osc.start(now);
+                        osc.stop(now + 0.15);
+                    } else if (type === 'coin') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(880, now);
+                        osc.frequency.setValueAtTime(1174, now + 0.06);
+                        gain.gain.setValueAtTime(0.08, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+                        osc.start(now);
+                        osc.stop(now + 0.18);
+                    } else if (type === 'disaster') {
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(90, now);
+                        osc.frequency.linearRampToValueAtTime(40, now + 0.5);
+                        gain.gain.setValueAtTime(0.25, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.55);
+                        osc.start(now);
+                        osc.stop(now + 0.55);
+                    }
+                } catch (e) {
+                    // Ignora falhas de áudio em browsers restritos
+                }
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        /**
+         * Definição das Ferramentas de Construção
+         */
+        const TOOLS = {
+            road: {
+                id: 'road',
+                name: 'Estrada',
+                icon: '🛣️',
+                cost: 10,
+                maintenance: 1,
+                powerUse: 0,
+                desc: 'Conecta edifícios e permite o desenvolvimento urbano.',
+                stats: 'Manutenção: -$1/mês | Liga zonas'
+            },
+            res: {
+                id: 'res',
+                name: 'Zona Residencial',
+                icon: '🏠',
+                cost: 50,
+                maintenance: 0,
+                powerUse: 10,
+                desc: 'Atrai população e gera impostos municipais.',
+                stats: 'Consumo: 10 MW | Evolui até nível 3'
+            },
+            com: {
+                id: 'com',
+                name: 'Zona Comercial',
+                icon: '🏪',
+                cost: 80,
+                maintenance: 0,
+                powerUse: 15,
+                desc: 'Gera empregos e receita comercial baseada na população.',
+                stats: 'Consumo: 15 MW | Alta receita urbana'
+            },
+            ind: {
+                id: 'ind',
+                name: 'Zona Industrial',
+                icon: '🏭',
+                cost: 100,
+                maintenance: 0,
+                powerUse: 25,
+                desc: 'Alta receita fixa, mas reduz a felicidade se perto de casas.',
+                stats: 'Consumo: 25 MW | Poluição local'
+            },
+            park: {
+                id: 'park',
+                name: 'Parque / Árvores',
+                icon: '🌳',
+                cost: 30,
+                maintenance: 2,
+                powerUse: 0,
+                desc: 'Aumenta a felicidade e valoriza as zonas residenciais ao redor.',
+                stats: 'Manutenção: -$2/mês | +Felicidade'
+            },
+            power: {
+                id: 'power',
+                name: 'Central Elétrica',
+                icon: '⚡',
+                cost: 250,
+                maintenance: 25,
+                powerUse: 0,
+                powerGen: 150,
+                desc: 'Fornece 150 MW de energia limpa e estável para toda a cidade.',
+                stats: 'Produz: +150 MW | Manutenção: -$25/mês'
+            },
+            bulldoze: {
+                id: 'bulldoze',
+                name: 'Demolir',
+                icon: '🚜',
+                cost: 5,
+                maintenance: 0,
+                powerUse: 0,
+                desc: 'Remove construções, estradas, árvores naturais ou apaga fogos.',
+                stats: 'Custo: $5 por operação'
+            }
+        };
+
+        const MONTHS_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+        /**
+         * Motor Principal do Jogo
+         */
+        class CityBuilderGame {
+            constructor() {
+                this.rows = 16;
+                this.cols = 20;
+                this.grid = [];
+                this.selectedTool = 'road';
+                this.isMouseDown = false;
+                this.hoverCell = null;
+
+                // Estado Económico e Urbano
+                this.money = 2500;
+                this.population = 0;
+                this.happiness = 75;
+                this.powerProduced = 0;
+                this.powerConsumed = 0;
+                this.monthlyIncome = 0;
+
+                // Tempo
+                this.month = 0; // 0 = Jan
+                this.year = 2026;
+                this.speed = 1; // 0 = Pausa, 1 = Normal, 2 = Rápido
+                this.tickCounter = 0;
+                this.cars = []; // Carros animados nas estradas
+
+                this.initUI();
+                this.generateTerrain();
+                this.renderGrid();
+                this.updateKPIs();
+                this.startLoop();
+            }
+
+            initUI() {
+                const container = document.getElementById('tools-container');
+                container.innerHTML = '';
+
+                Object.values(TOOLS).forEach(tool => {
+                    const btn = document.createElement('button');
+                    btn.id = `tool-btn-${tool.id}`;
+                    btn.className = `win-bevel-out p-1.5 md:px-2.5 md:py-2 flex flex-col md:flex-row items-center justify-between gap-1 text-left transition-none ${tool.id === this.selectedTool ? 'win-btn-active' : ''}`;
+                    btn.title = `${tool.name} ($${tool.cost}) - ${tool.desc}`;
+                    btn.innerHTML = `
+                        <div class="flex items-center gap-1.5 overflow-hidden">
+                            <span class="text-base md:text-lg leading-none shrink-0">${tool.icon}</span>
+                            <span class="text-[11px] md:text-xs font-semibold text-gray-900 truncate hidden sm:inline">${tool.name}</span>
+                        </div>
+                        <span class="font-mono-retro text-[10px] md:text-xs font-bold text-emerald-900 shrink-0">$${tool.cost}</span>
+                    `;
+                    btn.addEventListener('click', () => this.selectTool(tool.id));
+                    container.appendChild(btn);
+                });
+
+                this.selectTool('road');
+            }
+
+            selectTool(toolId) {
+                this.selectedTool = toolId;
+                Object.keys(TOOLS).forEach(id => {
+                    const btn = document.getElementById(`tool-btn-${id}`);
+                    if (btn) {
+                        btn.classList.toggle('win-btn-active', id === toolId);
+                    }
+                });
+
+                const t = TOOLS[toolId];
+                document.getElementById('tool-detail-name').textContent = `${t.icon} ${t.name}`;
+                document.getElementById('tool-detail-cost').textContent = `$${t.cost}`;
+                document.getElementById('tool-detail-desc').textContent = t.desc;
+                document.getElementById('tool-detail-stats').textContent = t.stats;
+                this.updatePreview();
+            }
+
+            /**
+             * Gera um mapa natural com rio sinuoso e bosques aleatórios
+             */
+            generateTerrain() {
+                this.grid = [];
+                // Cria ponto inicial para um rio
+                let riverCol = Math.floor(Math.random() * 8) + 6;
+
+                for (let r = 0; r < this.rows; r++) {
+                    const row = [];
+                    // Desvio suave do rio
+                    if (r > 0) {
+                        const drift = Math.floor(Math.random() * 3) - 1;
+                        riverCol = Math.max(2, Math.min(this.cols - 4, riverCol + drift));
+                    }
+
+                    for (let c = 0; c < this.cols; c++) {
+                        let terrain = 'grass';
+                        if (c === riverCol || c === riverCol + 1) {
+                            terrain = 'water';
+                        } else if (Math.random() < 0.14) {
+                            terrain = 'forest';
+                        }
+
+                        row.push({
+                            r,
+                            c,
+                            terrain,       // 'grass', 'water', 'forest'
+                            building: null, // null, 'road', 'res', 'com', 'ind', 'park', 'power'
+                            level: 1,       // 1 a 3 para zonas evoluídas
+                            powered: false,
+                            hasRoad: false,
+                            onFire: false
+                        });
+                    }
+                    this.grid.push(row);
+                }
+            }
+
+            newMap() {
+                showConfirm('Gerar Novo Mapa', 'Deseja gerar um novo terreno? A cidade atual será perdida.', () => {
+                    this.resetStats();
+                    this.generateTerrain();
+                    this.renderGrid();
+                    this.updateKPIs();
+                    this.postNews('🗺️ Novo território explorado! O terreno está pronto para urbanização.');
+                });
+            }
+
+            clearCity() {
+                showConfirm('Limpar Cidade', 'Remover todos os edifícios e estradas mantendo o terreno atual?', () => {
+                    this.resetStats();
+                    for (let r = 0; r < this.rows; r++) {
+                        for (let c = 0; c < this.cols; c++) {
+                            this.grid[r][c].building = null;
+                            this.grid[r][c].level = 1;
+                            this.grid[r][c].powered = false;
+                            this.grid[r][c].hasRoad = false;
+                            this.grid[r][c].onFire = false;
+                        }
+                    }
+                    this.renderGrid();
+                    this.updateKPIs();
+                    this.postNews('🧹 Todas as infraestruturas foram demolidas. Recomeço limpo!');
+                });
+            }
+
+            resetStats() {
+                this.money = 2500;
+                this.population = 0;
+                this.happiness = 75;
+                this.powerProduced = 0;
+                this.powerConsumed = 0;
+                this.monthlyIncome = 0;
+                this.month = 0;
+                this.year = 2026;
+                this.cars = [];
+            }
+
+            setSpeed(spd) {
+                this.speed = spd;
+                [0, 1, 2].forEach(s => {
+                    const btn = document.getElementById(`speed-${s}`);
+                    if (btn) btn.classList.toggle('win-btn-active', s === spd);
+                });
+                const labels = ['Simulação em Pausa', 'Velocidade Normal', 'Velocidade Rápida'];
+                this.postNews(`⏱️ ${labels[spd]}.`);
+            }
+
+            /**
+             * Verifica se pode construir na célula
+             */
+            canBuild(r, c, toolId) {
+                const cell = this.grid[r][c];
+                const tool = TOOLS[toolId];
+                if (!cell || !tool) return false;
+                if (this.money < tool.cost) return false;
+
+                if (toolId === 'bulldoze') {
+                    return cell.building !== null || cell.terrain === 'forest' || cell.onFire;
+                }
+
+                // Não constrói na água (exceto estradas como pontes!)
+                if (cell.terrain === 'water' && toolId !== 'road') {
+                    return false;
+                }
+
+                // Célula já ocupada por edifício
+                if (cell.building !== null) {
+                    return false;
+                }
+
+                return true;
+            }
+
+            /**
+             * Aplica a ação de construção ou demolição
+             */
+            applyTool(r, c, isDrag = false) {
+                const toolId = this.selectedTool;
+                const cell = this.grid[r][c];
+                const tool = TOOLS[toolId];
+
+                if (!this.canBuild(r, c, toolId)) {
+                    if (!isDrag) sfx.play('error');
+                    return;
+                }
+
+                this.money -= tool.cost;
+
+                if (toolId === 'bulldoze') {
+                    if (cell.onFire) {
+                        cell.onFire = false;
+                        this.postNews('🚒 Bombeiros extinguiram o incêndio no setor!');
+                    } else if (cell.building) {
+                        cell.building = null;
+                        cell.level = 1;
+                        cell.powered = false;
+                    } else if (cell.terrain === 'forest') {
+                        cell.terrain = 'grass';
+                    }
+                    sfx.play('bulldoze');
+                } else {
+                    if (cell.terrain === 'forest') {
+                        cell.terrain = 'grass'; // Limpa árvores ao construir
+                    }
+                    cell.building = toolId;
+                    cell.level = 1;
+                    cell.onFire = false;
+                    sfx.play('build');
+                }
+
+                this.recalculateNetwork();
+                this.renderGrid();
+                this.updateKPIs();
+            }
+
+            /**
+             * Verifica adjacência de estradas e distribuição de energia
+             */
+            recalculateNetwork() {
+                let totalGen = 0;
+                let totalDemand = 0;
+
+                // 1. Verificar estradas adjacentes e somar geração/consumo
+                for (let r = 0; r < this.rows; r++) {
+                    for (let c = 0; c < this.cols; c++) {
+                        const cell = this.grid[r][c];
+                        cell.hasRoad = this.hasAdjacentRoad(r, c);
+
+                        if (cell.building === 'power' && !cell.onFire) {
+                            totalGen += TOOLS.power.powerGen;
+                        } else if (cell.building && TOOLS[cell.building].powerUse > 0) {
+                            totalDemand += TOOLS[cell.building].powerUse * cell.level;
+                        }
+                    }
+                }
+
+                this.powerProduced = totalGen;
+                this.powerConsumed = totalDemand;
+
+                // 2. Distribuir energia aos edifícios enquanto houver capacidade
+                let availablePower = totalGen;
+                for (let r = 0; r < this.rows; r++) {
+                    for (let c = 0; c < this.cols; c++) {
+                        const cell = this.grid[r][c];
+                        if (!cell.building || cell.building === 'road' || cell.building === 'park' || cell.building === 'power') {
+                            cell.powered = true;
+                            continue;
+                        }
+                        const req = TOOLS[cell.building].powerUse * cell.level;
+                        if (availablePower >= req && !cell.onFire) {
+                            cell.powered = true;
+                            availablePower -= req;
+                        } else {
+                            cell.powered = false;
+                        }
+                    }
+                }
+            }
+
+            hasAdjacentRoad(r, c) {
+                const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+                for (const [dr, dc] of dirs) {
+                    const nr = r + dr;
+                    const nc = c + dc;
+                    if (nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols) {
+                        if (this.grid[nr][nc].building === 'road') return true;
+                    }
+                }
+                return false;
+            }
+
+            countNeighbors(r, c, targetBuilding, radius = 2) {
+                let count = 0;
+                for (let dr = -radius; dr <= radius; dr++) {
+                    for (let dc = -radius; dc <= radius; dc++) {
+                        if (dr === 0 && dc === 0) continue;
+                        const nr = r + dr;
+                        const nc = c + dc;
+                        if (nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols) {
+                            if (this.grid[nr][nc].building === targetBuilding) count++;
+                        }
+                    }
+                }
+                return count;
+            }
+
+            /**
+             * Ciclo Mensal da Simulação
+             */
+            simulateMonth() {
+                this.month++;
+                if (this.month >= 12) {
+                    this.month = 0;
+                    this.year++;
+                }
+
+                this.recalculateNetwork();
+
+                let newPop = 0;
+                let totalRevenue = 0;
+                let totalExpenses = 0;
+                let happinessSum = 75;
+                let resCount = 0;
+                let comCount = 0;
+                let indCount = 0;
+                let parkCount = 0;
+                let unpoweredCount = 0;
+
+                // Propagação ocasional de incêndios se existirem
+                const firesToSpread = [];
+
+                for (let r = 0; r < this.rows; r++) {
+                    for (let c = 0; c < this.cols; c++) {
+                        const cell = this.grid[r][c];
+                        if (!cell.building) continue;
+
+                        if (cell.onFire) {
+                            if (Math.random() < 0.25) {
+                                // Destrói o edifício e apaga o fogo
+                                cell.building = null;
+                                cell.level = 1;
+                                cell.onFire = false;
+                            } else if (Math.random() < 0.2) {
+                                firesToSpread.push([r, c]);
+                            }
+                            continue;
+                        }
+
+                        const tool = TOOLS[cell.building];
+                        totalExpenses += tool.maintenance;
+
+                        if (cell.building === 'park') {
+                            parkCount++;
+                        } else if (cell.building === 'res') {
+                            resCount++;
+                            if (!cell.powered) unpoweredCount++;
+
+                            const nearbyParks = this.countNeighbors(r, c, 'park', 2);
+                            const nearbyInd = this.countNeighbors(r, c, 'ind', 2);
+                            const localHappiness = 70 + (nearbyParks * 8) - (nearbyInd * 12) + (cell.powered ? 10 : -25) + (cell.hasRoad ? 5 : -20);
+                            happinessSum += Math.max(10, Math.min(100, localHappiness));
+
+                            // Evolução da Zona Residencial
+                            if (cell.hasRoad && cell.powered && localHappiness >= 70 && cell.level < 3 && Math.random() < 0.22) {
+                                cell.level++;
+                            } else if ((!cell.hasRoad || !cell.powered) && cell.level > 1 && Math.random() < 0.25) {
+                                cell.level--;
+                            }
+
+                            const cellPop = cell.hasRoad ? (cell.powered ? 45 * cell.level : 15 * cell.level) : 5;
+                            newPop += cellPop;
+                            totalRevenue += Math.floor(cellPop * 0.35);
+
+                        } else if (cell.building === 'com') {
+                            comCount++;
+                            if (!cell.powered) unpoweredCount++;
+
+                            if (cell.hasRoad && cell.powered && this.population > comCount * 30 && cell.level < 3 && Math.random() < 0.2) {
+                                cell.level++;
+                            }
+                            const activeFactor = (cell.hasRoad ? 1 : 0.2) * (cell.powered ? 1 : 0.4);
+                            const popBonus = Math.min(2.5, 0.6 + (this.population / 350));
+                            totalRevenue += Math.floor(24 * cell.level * activeFactor * popBonus);
+
+                        } else if (cell.building === 'ind') {
+                            indCount++;
+                            if (!cell.powered) unpoweredCount++;
+
+                            if (cell.hasRoad && cell.powered && cell.level < 3 && Math.random() < 0.2) {
+                                cell.level++;
+                            }
+                            const activeFactor = (cell.hasRoad ? 1 : 0.25) * (cell.powered ? 1 : 0.45);
+                            totalRevenue += Math.floor(38 * cell.level * activeFactor);
+                        }
+                    }
+                }
+
+                // Propagar fogo para vizinhos inflamáveis
+                firesToSpread.forEach(([fr, fc]) => {
+                    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+                    const [dr, dc] = dirs[Math.floor(Math.random() * dirs.length)];
+                    const nr = fr + dr, nc = fc + dc;
+                    if (nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols) {
+                        const target = this.grid[nr][nc];
+                        if (target.building && target.building !== 'road' && !target.onFire) {
+                            target.onFire = true;
+                        }
+                    }
+                });
+
+                // Cálculo da Felicidade Global
+                if (resCount > 0) {
+                    const avgResHappiness = (happinessSum - 75) / resCount;
+                    const globalBonus = Math.min(15, parkCount * 1.5) - (indCount * 1.2);
+                    this.happiness = Math.max(5, Math.min(100, Math.round(avgResHappiness + globalBonus)));
+                } else {
+                    this.happiness = Math.max(50, Math.min(100, 75 + parkCount * 2));
+                }
+
+                this.population = newPop;
+                this.monthlyIncome = totalRevenue - totalExpenses;
+                this.money += this.monthlyIncome;
+
+                if (this.monthlyIncome > 0 && this.month % 3 === 0) {
+                    sfx.play('coin');
+                }
+
+                // Notícias dinâmicas baseadas no estado da cidade
+                if (this.month % 2 === 0) {
+                    this.generateContextualNews(unpoweredCount, resCount, comCount, indCount);
+                }
+
+                this.recalculateNetwork();
+                this.renderGrid();
+                this.updateKPIs();
+            }
+
+            generateContextualNews(unpowered, res, com, ind) {
+                if (this.money < 0) {
+                    this.postNews('⚠️ ALERTA ORÇAMENTAL: Os cofres municipais estão no vermelho! Aumente receitas ou corte despesas.');
+                } else if (unpowered > 0) {
+                    this.postNews(`⚡ APAGÕES LOCAIS: ${unpowered} edifício(s) sem eletricidade! Construa uma Central Elétrica.`);
+                } else if (res > 0 && this.happiness < 45) {
+                    this.postNews('😠 PROTESTOS: Cidadãos reclamam da poluição industrial ou falta de acessos. Construa Parques!');
+                } else if (res > (com + ind) * 2 && res > 3) {
+                    this.postNews('💼 PROCURA DE EMPREGO: Cidadãos pedem mais Zonas Comerciais e Industriais.');
+                } else if (this.population >= 500 && this.happiness >= 80) {
+                    this.postNews('🏆 CIDADE MODELO: Metrópole Lusitana eleita o melhor município para viver em 2026!');
+                } else {
+                    const generalNews = [
+                        '📰 Diário Urbano: Trânsito flui normalmente nas principais artérias da cidade.',
+                        '📰 Economia: Investidores elogiam o planeamento urbano da Câmara Municipal.',
+                        '📰 Ambiente: Parques municipais registam grande afluência este fim de semana.',
+                        '📰 Infraestruturas: Rede elétrica opera dentro dos parâmetros de segurança.'
+                    ];
+                    this.postNews(generalNews[Math.floor(Math.random() * generalNews.length)]);
+                }
+            }
+
+            /**
+             * Desastres
+             */
+            triggerEarthquake() {
+                sfx.play('disaster');
+                const win = document.getElementById('app-window');
+                win.classList.remove('shake-active');
+                void win.offsetWidth; // trigger reflow
+                win.classList.add('shake-active');
+
+                let destroyed = 0;
+                for (let r = 0; r < this.rows; r++) {
+                    for (let c = 0; c < this.cols; c++) {
+                        const cell = this.grid[r][c];
+                        if (cell.building && Math.random() < 0.18) {
+                            cell.building = null;
+                            cell.level = 1;
+                            cell.powered = false;
+                            destroyed++;
+                        }
+                    }
+                }
+                this.recalculateNetwork();
+                this.renderGrid();
+                this.updateKPIs();
+                this.postNews(`🌋 TERRAMOTO! Um sismo abalou a cidade e destruiu ${destroyed} estrutura(s)!`);
+            }
+
+            triggerFire() {
+                const candidates = [];
+                for (let r = 0; r < this.rows; r++) {
+                    for (let c = 0; c < this.cols; c++) {
+                        const cell = this.grid[r][c];
+                        if (cell.building && cell.building !== 'road' && !cell.onFire) {
+                            candidates.push(cell);
+                        }
+                    }
+                }
+
+                if (candidates.length === 0) {
+                    this.postNews('🔥 Alarme falso: Não existem edifícios inflamáveis na cidade.');
+                    return;
+                }
+
+                sfx.play('disaster');
+                const target = candidates[Math.floor(Math.random() * candidates.length)];
+                target.onFire = true;
+                this.renderGrid();
+                this.postNews(`🔥 INCÊNDIO! Fogo deflagrou no setor (${target.c + 1}, ${target.r + 1})! Use Demolir ($5) para apagar!`);
+            }
+
+            /**
+             * Renderização Visual da Grelha
+             */
+            renderGrid() {
+                const gridEl = document.getElementById('city-grid');
+                gridEl.innerHTML = '';
+
+                for (let r = 0; r < this.rows; r++) {
+                    for (let c = 0; c < this.cols; c++) {
+                        const cell = this.grid[r][c];
+                        const div = document.createElement('div');
+                        div.dataset.r = r;
+                        div.dataset.c = c;
+
+                        // Cor base do terreno
+                        let bgClass = 'bg-[#3b873e] hover:brightness-110';
+                        if (cell.terrain === 'water') {
+                            bgClass = 'bg-[#1d6fa5]';
+                        } else if (cell.terrain === 'forest') {
+                            bgClass = 'bg-[#2d6e32]';
+                        }
+
+                        // Estilo específico se houver estrada
+                        if (cell.building === 'road') {
+                            bgClass = cell.terrain === 'water' ? 'bg-[#5a6570] border-amber-300/60' : 'bg-[#3f444a]';
+                        } else if (cell.building === 'park') {
+                            bgClass = 'bg-[#48a842]';
+                        }
+
+                        div.className = `relative border border-black/15 flex items-center justify-center cursor-pointer transition-colors duration-75 select-none overflow-hidden ${bgClass}`;
+
+                        // Conteúdo visual da célula
+                        div.innerHTML = this.getCellHTML(cell);
+
+                        // Eventos de Rato e Toque
+                        div.addEventListener('mousedown', (e) => {
+                            if (e.button !== 0) return;
+                            this.isMouseDown = true;
+                            this.applyTool(r, c, false);
+                        });
+
+                        div.addEventListener('mouseenter', () => {
+                            this.hoverCell = { r, c };
+                            this.updateHoverInfo(cell);
+                            this.updatePreview();
+                            if (this.isMouseDown) {
+                                this.applyTool(r, c, true);
+                            }
+                        });
+
+                        div.addEventListener('touchstart', (e) => {
+                            e.preventDefault();
+                            this.hoverCell = { r, c };
+                            this.updateHoverInfo(cell);
+                            this.applyTool(r, c, false);
+                        }, { passive: false });
+
+                        gridEl.appendChild(div);
+                    }
+                }
+
+                this.updatePreview();
+            }
+
+            getCellHTML(cell) {
+                if (cell.onFire) {
+                    return `<span class="text-base sm:text-lg animate-fire z-20 drop-shadow">🔥</span>`;
+                }
+
+                if (!cell.building) {
+                    if (cell.terrain === 'water') {
+                        return `<span class="text-[10px] text-sky-200/40 pointer-events-none">≈</span>`;
+                    }
+                    if (cell.terrain === 'forest') {
+                        return `<span class="text-xs sm:text-sm opacity-90 pointer-events-none">🌲</span>`;
+                    }
+                    return '';
+                }
+
+                // Renderização de Estradas com ligações visuais
+                if (cell.building === 'road') {
+                    const top = rCheck(this.grid, cell.r - 1, cell.c, 'road');
+                    const bottom = rCheck(this.grid, cell.r + 1, cell.c, 'road');
+                    const left = rCheck(this.grid, cell.r, cell.c - 1, 'road');
+                    const right = rCheck(this.grid, cell.r, cell.c + 1, 'road');
+
+                    const hasCar = this.cars.some(car => car.r === cell.r && car.c === cell.c);
+
+                    return `
+                        <div class="w-full h-full relative flex items-center justify-center pointer-events-none">
+                            ${top ? '<div class="absolute top-0 w-1 h-1/2 bg-amber-300/60"></div>' : ''}
+                            ${bottom ? '<div class="absolute bottom-0 w-1 h-1/2 bg-amber-300/60"></div>' : ''}
+                            ${left ? '<div class="absolute left-0 h-1 w-1/2 bg-amber-300/60"></div>' : ''}
+                            ${right ? '<div class="absolute right-0 h-1 w-1/2 bg-amber-300/60"></div>' : ''}
+                            ${(!top && !bottom && !left && !right) ? '<div class="w-1.5 h-1.5 rounded-full bg-amber-300/60"></div>' : ''}
+                            ${hasCar ? '<span class="text-[10px] z-10 drop-shadow">🚗</span>' : ''}
+                        </div>
+                    `;
+                }
+
+                // Ícones por tipo e nível de evolução
+                let icon = '';
+                let badge = '';
+
+                if (cell.building === 'res') {
+                    icon = cell.level === 1 ? '🏠' : (cell.level === 2 ? '🏡' : '🏢');
+                } else if (cell.building === 'com') {
+                    icon = cell.level === 1 ? '🏪' : (cell.level === 2 ? '🏬' : '🏨');
+                } else if (cell.building === 'ind') {
+                    icon = cell.level === 1 ? '🏭' : (cell.level === 2 ? '🏗️' : '⚙️');
+                    badge = `<span class="absolute -top-0.5 right-1 text-[9px] animate-smoke pointer-events-none">💨</span>`;
+                } else if (cell.building === 'park') {
+                    icon = '🏞️';
+                } else if (cell.building === 'power') {
+                    icon = '⚡';
+                    badge = `<span class="absolute bottom-0 right-0.5 text-[8px] font-bold text-amber-300 bg-black/60 px-0.5 rounded-xs">MW</span>`;
+                }
+
+                // Avisos de falta de energia ou estrada
+                let warning = '';
+                if (['res', 'com', 'ind'].includes(cell.building)) {
+                    if (!cell.powered) {
+                        warning = `<span class="absolute top-0 left-0 text-[10px] animate-power bg-black/70 rounded-full px-0.5 z-10" title="Sem Energia">⚡</span>`;
+                    } else if (!cell.hasRoad) {
+                        warning = `<span class="absolute top-0 left-0 text-[10px] bg-red-900/85 text-white rounded-xs px-0.5 font-bold z-10" title="Sem Estrada">🛣️</span>`;
+                    }
+                }
+
+                return `
+                    <div class="w-full h-full flex items-center justify-center relative pointer-events-none">
+                        <span class="text-sm sm:text-base md:text-lg drop-shadow-sm">${icon}</span>
+                        ${badge}
+                        ${warning}
+                    </div>
+                `;
+            }
+
+            updatePreview() {
+                // Limpa pré-visualizações anteriores
+                document.querySelectorAll('.cell-preview-valid, .cell-preview-invalid').forEach(el => {
+                    el.classList.remove('cell-preview-valid', 'cell-preview-invalid', 'ring-2', 'ring-emerald-400', 'ring-red-500', 'bg-emerald-400/30', 'bg-red-500/35');
+                });
+
+                if (!this.hoverCell) return;
+                const { r, c } = this.hoverCell;
+                const cellEl = document.querySelector(`#city-grid > div[data-r="${r}"][data-c="${c}"]`);
+                if (!cellEl) return;
+
+                const valid = this.canBuild(r, c, this.selectedTool);
+                if (valid) {
+                    cellEl.classList.add('cell-preview-valid', 'ring-2', 'ring-emerald-400', 'bg-emerald-400/30');
+                } else {
+                    cellEl.classList.add('cell-preview-invalid', 'ring-2', 'ring-red-500', 'bg-red-500/35');
+                }
+            }
+
+            updateHoverInfo(cell) {
+                document.getElementById('hover-coords').textContent = `Setor: ${cell.c + 1}, ${cell.r + 1}`;
+                let desc = 'Relva Livre';
+                if (cell.onFire) desc = '🔥 EM CHAMAS!';
+                else if (cell.building) {
+                    const t = TOOLS[cell.building];
+                    const lvl = ['res', 'com', 'ind'].includes(cell.building) ? ` (Nível ${cell.level})` : '';
+                    desc = `${t.name}${lvl}`;
+                } else if (cell.terrain === 'water') desc = 'Rio / Água';
+                else if (cell.terrain === 'forest') desc = 'Bosque Natural';
+
+                document.getElementById('hover-info').textContent = desc;
+            }
+
+            updateKPIs() {
+                const moneyEl = document.getElementById('kpi-money');
+                moneyEl.textContent = `$${this.money.toLocaleString('pt-PT')}`;
+                moneyEl.className = `font-mono-retro font-bold text-sm ${this.money < 0 ? 'text-red-700' : 'text-emerald-800'}`;
+
+                const incEl = document.getElementById('kpi-income');
+                const sign = this.monthlyIncome >= 0 ? '+' : '';
+                incEl.textContent = `${sign}$${this.monthlyIncome}/mês`;
+                incEl.className = `font-mono-retro font-bold text-sm ${this.monthlyIncome >= 0 ? 'text-emerald-700' : 'text-red-700'}`;
+
+                document.getElementById('kpi-pop').textContent = this.population.toLocaleString('pt-PT');
+
+                const powerEl = document.getElementById('kpi-power');
+                powerEl.textContent = `${this.powerConsumed} / ${this.powerProduced} MW`;
+                powerEl.className = `font-mono-retro font-bold text-sm ${this.powerConsumed > this.powerProduced ? 'text-red-700' : 'text-amber-700'}`;
+
+                const hapEl = document.getElementById('kpi-happiness');
+                hapEl.textContent = `${this.happiness}%`;
+                hapEl.className = `font-mono-retro font-bold text-sm ${this.happiness >= 70 ? 'text-emerald-800' : (this.happiness >= 45 ? 'text-amber-700' : 'text-red-700')}`;
+
+                document.getElementById('kpi-date').textContent = `${MONTHS_PT[this.month]} ${this.year}`;
+            }
+
+            postNews(text) {
+                document.getElementById('news-ticker').textContent = text;
+            }
+
+            /**
+             * Atualiza movimento simples de carros nas estradas
+             */
+            updateTraffic() {
+                const roads = [];
+                for (let r = 0; r < this.rows; r++) {
+                    for (let c = 0; c < this.cols; c++) {
+                        if (this.grid[r][c].building === 'road') roads.push({ r, c });
+                    }
+                }
+
+                if (roads.length < 3 || this.population === 0) {
+                    this.cars = [];
+                    return;
+                }
+
+                const maxCars = Math.min(8, Math.floor(roads.length / 4));
+                while (this.cars.length < maxCars) {
+                    const spawn = roads[Math.floor(Math.random() * roads.length)];
+                    this.cars.push({ r: spawn.r, c: spawn.c });
+                }
+
+                this.cars.forEach(car => {
+                    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+                    const validMoves = dirs
+                        .map(([dr, dc]) => ({ r: car.r + dr, c: car.c + dc }))
+                        .filter(pos => pos.r >= 0 && pos.r < this.rows && pos.c >= 0 && pos.c < this.cols && this.grid[pos.r][pos.c].building === 'road');
+
+                    if (validMoves.length > 0) {
+                        const next = validMoves[Math.floor(Math.random() * validMoves.length)];
+                        car.r = next.r;
+                        car.c = next.c;
+                    }
+                });
+            }
+
+            saveGame() {
+                try {
+                    const data = {
+                        grid: this.grid,
+                        money: this.money,
+                        population: this.population,
+                        happiness: this.happiness,
+                        month: this.month,
+                        year: this.year
+                    };
+                    localStorage.setItem('citybuilder_pro_2026_save', JSON.stringify(data));
+                    this.postNews('💾 Jogo guardado com sucesso no navegador!');
+                    sfx.play('coin');
+                } catch (e) {
+                    this.postNews('❌ Não foi possível guardar o progresso.');
+                }
+            }
+
+            loadGame() {
+                try {
+                    const raw = localStorage.getItem('citybuilder_pro_2026_save');
+                    if (!raw) {
+                        showAlert('Carregar Jogo', 'Nenhum jogo guardado foi encontrado.');
+                        return;
+                    }
+                    const data = JSON.parse(raw);
+                    this.grid = data.grid;
+                    this.money = data.money;
+                    this.population = data.population;
+                    this.happiness = data.happiness;
+                    this.month = data.month;
+                    this.year = data.year;
+                    this.recalculateNetwork();
+                    this.renderGrid();
+                    this.updateKPIs();
+                    this.postNews('📂 Progresso da cidade carregado com sucesso!');
+                    sfx.play('build');
+                } catch (e) {
+                    showAlert('Erro', 'O ficheiro guardado está corrompido.');
+                }
+            }
+
+            startLoop() {
+                setInterval(() => {
+                    if (this.speed === 0) return;
+
+                    this.tickCounter++;
+                    // Atualiza trânsito a cada 1 segundo
+                    if (this.tickCounter % 2 === 0) {
+                        this.updateTraffic();
+                        this.renderGrid();
+                    }
+
+                    // Ciclo mensal: Normal = cada 4s (8 ticks de 500ms), Rápido = cada 1.5s (3 ticks)
+                    const threshold = this.speed === 1 ? 8 : 3;
+                    if (this.tickCounter >= threshold) {
+                        this.tickCounter = 0;
+                        this.simulateMonth();
+                    }
+                }, 500);
+            }
+        }
+
+        function rCheck(grid, r, c, type) {
+            if (r < 0 || r >= grid.length || c < 0 || c >= grid[0].length) return false;
+            return grid[r][c].building === type;
+        }
+
+        // Controlos de Janela e Modais
+        function toggleModal(id, show) {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle('hidden', !show);
+        }
+
+        let dialogCallback = null;
+        function showAlert(title, msg) {
+            document.getElementById('dialog-title').textContent = title;
+            document.getElementById('dialog-message').textContent = msg;
+            document.getElementById('dialog-buttons').innerHTML = `
+                <button onclick="closeDialog(true)" class="win-bevel-out px-4 py-1 font-bold text-xs">OK</button>
+            `;
+            dialogCallback = null;
+            toggleModal('dialog-modal', true);
+        }
+
+        function showConfirm(title, msg, onConfirm) {
+            document.getElementById('dialog-title').textContent = title;
+            document.getElementById('dialog-message').textContent = msg;
+            document.getElementById('dialog-buttons').innerHTML = `
+                <button onclick="closeDialog(false)" class="win-bevel-out px-3 py-1 font-bold text-xs">Cancelar</button>
+                <button onclick="closeDialog(true)" class="win-bevel-out px-4 py-1 font-bold text-xs">Confirmar</button>
+            `;
+            dialogCallback = onConfirm;
+            toggleModal('dialog-modal', true);
+        }
+
+        function closeDialog(confirmed) {
+            toggleModal('dialog-modal', false);
+            if (confirmed && typeof dialogCallback === 'function') {
+                dialogCallback();
+            }
+            dialogCallback = null;
+        }
+
+        // Inicialização após carregar a janela
+        let game;
+        window.onload = function () {
+            game = new CityBuilderGame();
+
+            // Soltar o botão do rato em qualquer lugar
+            window.addEventListener('mouseup', () => {
+                if (game) game.isMouseDown = false;
+            });
+
+            // Menus Dropdown superiores
+            document.querySelectorAll('.menu-group').forEach(group => {
+                const trigger = group.querySelector('.menu-trigger');
+                const dropdown = group.querySelector('.menu-dropdown');
+
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const isHidden = dropdown.classList.contains('hidden');
+                    document.querySelectorAll('.menu-dropdown').forEach(d => d.classList.add('hidden'));
+                    if (isHidden) dropdown.classList.remove('hidden');
+                });
+            });
+
+            window.addEventListener('click', () => {
+                document.querySelectorAll('.menu-dropdown').forEach(d => d.classList.add('hidden'));
+            });
+
+            // Botão de Som
+            document.getElementById('btn-sound').addEventListener('click', () => {
+                sfx.enabled = !sfx.enabled;
+                document.getElementById('sound-icon').textContent = sfx.enabled ? '🔊' : '🔇';
+                if (sfx.enabled) sfx.play('coin');
+            });
+
+            // Botões da Barra de Título
+            let isMaximized = false;
+            document.getElementById('btn-maximize').addEventListener('click', () => {
+                const win = document.getElementById('app-window');
+                isMaximized = !isMaximized;
+                if (isMaximized) {
+                    win.classList.remove('max-w-[1380px]', 'max-h-[920px]');
+                    win.classList.add('max-w-full', 'max-h-full');
+                } else {
+                    win.classList.add('max-w-[1380px]', 'max-h-[920px]');
+                    win.classList.remove('max-w-full', 'max-h-full');
+                }
+            });
+
+            document.getElementById('btn-minimize').addEventListener('click', () => {
+                game.setSpeed(0);
+                showAlert('Janela Minimizada', 'A simulação foi colocada em pausa. Clique em OK para regressar à presidência.');
+            });
+
+            document.getElementById('btn-close').addEventListener('click', () => {
+                showConfirm('Sair do CityBuilder Pro', 'Deseja reiniciar a sessão atual?', () => {
+                    game.resetStats();
+                    game.generateTerrain();
+                    game.renderGrid();
+                    game.updateKPIs();
+                });
+            });
+
+            // Atalhos de teclado
+            window.addEventListener('keydown', (e) => {
+                if (e.key === '0' || e.key === ' ') game.setSpeed(0);
+                if (e.key === '1') game.setSpeed(1);
+                if (e.key === '2') game.setSpeed(2);
+            });
+        };
+    </script>
+</body>
+</html>
